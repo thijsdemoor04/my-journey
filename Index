@@ -4,150 +4,143 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Thijs de Moor – My journey</title>
-  <meta name="description" content="The journey of Thijs de Moor, from Almere to Kampen, told as a route across a map." />
+  <meta name="description" content="The journey of Thijs de Moor, from Almere to Kampen, told on a live map." />
   <meta property="og:title" content="Thijs de Moor – My journey" />
-  <meta property="og:description" content="From birth to today: follow the route." />
+  <meta property="og:description" content="From Almere to Kampen: follow the route on the map." />
   <meta property="og:type" content="website" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
 :root {
-  --bg: #0b0b0c;
-  --ink: #f4f4f1;
-  --mute: #8d8d89;
-  --line: #262628;
-  --topo: #1d1d20;
-  --acc: #ff5a2c;            /* accentkleur */
+  --bg: #f4f3ef;
+  --ink: #121212;
+  --mute: #6b6b66;
+  --line: #e2e0d9;
+  --card: #ffffff;
+  --acc: #ff4f1f;            /* accentkleur */
   --f: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ease: cubic-bezier(.16, 1, .3, 1);
-  color-scheme: dark;
+  color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--f); overflow: hidden; -webkit-font-smoothing: antialiased; }
 button { font: inherit; color: inherit; cursor: pointer; background: none; border: 0; padding: 0; }
-:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
 
-/* ---------- 3D-kaart ---------- */
-.world {
-  position: fixed; inset: 0; perspective: 1100px; perspective-origin: 50% 20%;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 8%, #000 45%);
-          mask-image: linear-gradient(to bottom, transparent 8%, #000 45%);
+/* ---------- Kaart ---------- */
+#map { position: fixed; inset: 0; background: #ecebe6; }
+.leaflet-container { font-family: var(--f); }
+.leaflet-control-attribution { font-size: 11px; background: rgba(255,255,255,.75) !important; }
+.leaflet-control-zoom { border: 0 !important; box-shadow: 0 4px 16px rgba(0,0,0,.08) !important; }
+.leaflet-control-zoom a { width: 40px !important; height: 40px !important; line-height: 40px !important; color: var(--ink) !important; border-color: var(--line) !important; }
+.pin { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--ink); border: 2px solid var(--ink); font: 600 12px var(--f); transition: transform .3s var(--ease), background .3s, color .3s; }
+.pin.done { background: var(--ink); color: #fff; }
+.pin.cur { background: var(--acc); border-color: var(--acc); color: #fff; transform: scale(1.25); box-shadow: 0 0 0 0 rgba(255,79,31,.5); animation: pulse 2s infinite; }
+.pin:hover { transform: scale(1.2); }
+@keyframes pulse { to { box-shadow: 0 0 0 18px rgba(255,79,31,0); } }
+.box svg { filter: drop-shadow(0 6px 10px rgba(0,0,0,.25)); animation: bob .5s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-4px) rotate(-3deg); } }
+.leaflet-tooltip.tip { font: 500 14px var(--f); border: 0; border-radius: 10px; padding: 8px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.leaflet-tooltip.tip b { color: var(--acc); font-weight: 600; margin-right: 6px; }
+
+/* ---------- Paneel ---------- */
+.panel {
+  position: fixed; z-index: 500; left: clamp(14px, 2.5vw, 32px); bottom: clamp(14px, 2.5vw, 32px); max-height: calc(100% - 2 * clamp(14px, 2.5vw, 32px));
+  width: min(440px, calc(100% - 28px)); display: flex; flex-direction: column;
+  background: rgba(255,255,255,.94); backdrop-filter: blur(14px); border-radius: 24px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 18px 50px rgba(0,0,0,.10); padding: 26px 28px 22px;
 }
-#map { position: absolute; left: -50%; top: -35%; width: 200%; height: 170%; transform: rotateX(58deg); transform-origin: 50% 50%; }
-#topo path { fill: none; stroke: var(--topo); stroke-width: 1.6; }
-#ahead { fill: none; stroke: #3a3a3d; stroke-width: 3; stroke-dasharray: 1 14; stroke-linecap: round; }
-#trail { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
-.dot { fill: var(--bg); stroke: #4a4a4d; stroke-width: 3; transition: fill .5s, stroke .5s; }
-.dot.done { fill: var(--ink); stroke: var(--ink); }
-#marker .core { fill: var(--acc); }
-#marker .ring { fill: none; stroke: var(--acc); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ping 2s var(--ease) infinite; }
-@keyframes ping { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
-
-/* ---------- Bovenbalk ---------- */
-.top { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 22px clamp(20px, 4vw, 48px); z-index: 5; }
-#who { font-weight: 600; letter-spacing: -.01em; }
-.text { min-height: 44px; color: var(--mute); transition: color .2s; }
-.text:hover { color: var(--ink); }
-
-/* ---------- Scène ---------- */
-.scene { position: fixed; left: clamp(20px, 4vw, 48px); top: clamp(76px, 12vh, 120px); width: min(620px, calc(100% - 40px)); z-index: 3; }
-.yr { font-size: clamp(72px, 13vw, 190px); font-weight: 600; line-height: .86; letter-spacing: -.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.yr small { font-size: .32em; letter-spacing: -.03em; color: var(--mute); margin-left: .25em; vertical-align: .9em; }
-.place { margin: 22px 0 6px; color: var(--acc); font-weight: 500; }
-.title { margin: 0 0 14px; font-size: clamp(30px, 4.2vw, 52px); font-weight: 600; line-height: 1.04; letter-spacing: -.035em; }
-.text-body { margin: 0; max-width: 44ch; color: #c9c9c5; font-size: 17px; }
-.photo img { margin-top: 20px; width: min(320px, 100%); aspect-ratio: 4/3; object-fit: cover; border-radius: 14px; display: block; }
-
-/* woord-voor-woord animatie */
+.who { font-weight: 600; letter-spacing: -.01em; margin: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.who span { color: var(--mute); font-weight: 400; font-size: 14px; }
+.body { margin-top: 24px; overflow-y: auto; }
+.yr { font-size: clamp(64px, 8vw, 112px); font-weight: 600; line-height: .88; letter-spacing: -.06em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.yr small { font-size: .3em; letter-spacing: -.02em; color: var(--mute); margin-left: .3em; vertical-align: 1.1em; }
+.place { margin: 18px 0 6px; color: var(--acc); font-weight: 500; }
+.title { margin: 0 0 12px; font-size: clamp(28px, 3.2vw, 40px); font-weight: 600; line-height: 1.05; letter-spacing: -.035em; }
+.text { margin: 0; color: #3d3d3a; font-size: 17px; }
+.photo img { margin-top: 16px; width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 14px; display: block; }
 .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .06em; }
 .w > span { display: inline-block; animation: rise .9s var(--ease) both; animation-delay: calc(var(--i) * 45ms); }
 @keyframes rise { from { transform: translateY(105%); } to { transform: none; } }
-.fade { animation: fade .8s var(--ease) both; animation-delay: .25s; }
-@keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.scene.out .place, .scene.out .title, .scene.out .text-body, .scene.out .photo { opacity: 0; transition: opacity .3s; }
+.fade { animation: fade .8s var(--ease) both; animation-delay: .2s; }
+@keyframes fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.panel.out .place, .panel.out .title, .panel.out .text, .panel.out .photo { opacity: 0; transition: opacity .25s; }
 
-/* ---------- Bediening ---------- */
-.controls { position: fixed; inset: auto 0 0; display: flex; align-items: center; gap: 10px; padding: 20px clamp(20px, 4vw, 48px) 26px; z-index: 5; }
-.round { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid #3a3a3d; font-size: 17px; transition: border-color .2s, background .2s; }
-.round:hover { border-color: var(--ink); }
-#ticks { list-style: none; display: flex; flex: 1; gap: 4px; margin: 0 0 0 14px; padding: 0; }
+.controls { display: flex; align-items: center; gap: 10px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.round { width: 46px; height: 46px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 18px; transition: background .2s, color .2s, border-color .2s; }
+.round:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
+#ticks { list-style: none; display: flex; flex: 1; gap: 3px; margin: 0 0 0 6px; padding: 0; }
 #ticks li { flex: 1; }
 #ticks button { width: 100%; height: 44px; position: relative; }
-#ticks button::before { content: ""; position: absolute; inset: 20px 0 auto; height: 3px; border-radius: 3px; background: var(--line); transition: background .4s; }
+#ticks button::before { content: ""; position: absolute; inset: 20px 0 auto; height: 4px; border-radius: 4px; background: var(--line); transition: background .4s; }
+#ticks button:hover::before { background: #c9c6bc; }
 #ticks button.done::before { background: var(--ink); }
 #ticks button.cur::before { background: var(--acc); }
-.count { flex: none; width: 4.5em; text-align: right; color: var(--mute); font-variant-numeric: tabular-nums; font-size: 14px; }
+.count { flex: none; color: var(--mute); font-variant-numeric: tabular-nums; font-size: 14px; }
+.hint2 { margin: 12px 0 0; color: var(--mute); font-size: 13px; }
 
 /* ---------- Start- en eindscherm ---------- */
-.screen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: safe center; padding: 32px 20px; overflow-y: auto; background: rgba(11, 11, 12, .86); backdrop-filter: blur(6px); transition: opacity .8s var(--ease); }
+.screen { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: safe center; padding: 32px 20px; overflow-y: auto; background: rgba(244,243,239,.78); backdrop-filter: blur(8px); transition: opacity .8s var(--ease); }
 .screen.gone { opacity: 0; pointer-events: none; }
 .screen[hidden] { display: none; }
 .intro { width: min(900px, 100%); }
-.avatar { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #1a1a1c; font-size: 40px; font-weight: 600; margin-bottom: 28px; }
+.avatar { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #fff; font-size: 40px; font-weight: 600; margin-bottom: 28px; box-shadow: 0 8px 30px rgba(0,0,0,.08); }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .kicker { margin: 0 0 8px; color: var(--mute); font-size: 18px; }
 h1 { margin: 0; font-size: clamp(56px, 11vw, 150px); font-weight: 600; line-height: .9; letter-spacing: -.055em; }
 .step { margin-top: 40px; }
 .ask { margin: 0 0 16px; color: var(--mute); }
-.lead { margin: 0 0 26px; max-width: 52ch; font-size: 19px; color: #c9c9c5; }
+.lead { margin: 0 0 26px; max-width: 52ch; font-size: 19px; color: #3d3d3a; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.pill { min-height: 52px; padding: 0 28px; border-radius: 999px; border: 1px solid #3a3a3d; font-weight: 500; font-size: 17px; transition: background .25s, color .25s, border-color .25s; text-decoration: none; display: inline-flex; align-items: center; color: var(--ink); }
-.pill:hover { border-color: var(--ink); }
+.pill { min-height: 52px; padding: 0 28px; border-radius: 999px; border: 1px solid #cfccc2; background: #fff; font-weight: 500; font-size: 17px; transition: background .25s, color .25s, border-color .25s; display: inline-flex; align-items: center; }
+.pill:hover { background: var(--ink); color: #fff; border-color: var(--ink); }
 .pill.solid { background: var(--acc); border-color: var(--acc); color: #fff; }
-.pill.solid:hover { background: #ff7048; }
+.pill.solid:hover { background: var(--ink); border-color: var(--ink); }
+.pill.big { min-height: 64px; padding: 0 40px; font-size: 20px; }
+.link { min-height: 44px; color: var(--mute); text-decoration: underline; text-underline-offset: 4px; }
 .hint { margin: 18px 0 0; color: var(--mute); font-size: 14px; }
 
-.pill.big { min-height: 64px; padding: 0 40px; font-size: 20px; }
-
 /* ---------- Mobiel ---------- */
-@media (max-width: 700px) {
-  .world { perspective-origin: 50% 35%; -webkit-mask-image: linear-gradient(to bottom, transparent 30%, #000 60%); mask-image: linear-gradient(to bottom, transparent 30%, #000 60%); }
-  .scene { top: 70px; }
-  .text-body { font-size: 16px; }
-  .photo img { width: 60%; }
-  .count { display: none; }
-  #ticks { margin-left: 6px; gap: 3px; }
+@media (max-width: 760px) {
+  .panel { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 52vh; padding: 18px 18px 14px; border-radius: 20px; }
+  .who { display: none; }
+  .body { margin-top: 0; }
+  .yr { font-size: 56px; }
+  .place { margin-top: 10px; }
+  .title { font-size: 26px; }
+  .text { font-size: 15px; }
+  .controls { margin-top: 12px; padding-top: 12px; }
+  .count, .hint2 { display: none; }
+  .leaflet-control-zoom { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .w > span, .fade, #marker .ring { animation: none; }
+  .w > span, .fade, .pin.cur { animation: none; }
 }
   </style>
 </head>
 <body>
-  <!-- 3D-kaart (wordt door script.js getekend) -->
-  <div class="world" aria-hidden="true">
-    <svg id="map">
-      <g id="cam">
-        <g id="topo"></g>
-        <path id="ahead" />
-        <path id="trail" />
-        <g id="stops"></g>
-        <g id="marker"><circle r="26" class="ring" /><circle r="9" class="core" /></g>
-      </g>
-    </svg>
-  </div>
+  <div id="map" aria-label="Map of my journey"></div>
 
-  <header class="top">
-    <span id="who">Thijs de Moor</span>
-  </header>
-
-  <!-- Huidige stop -->
-  <main class="scene" aria-live="polite">
-    <div id="yr" class="yr"></div>
-    <p id="place" class="place"></p>
-    <h2 id="title" class="title"></h2>
-    <p id="text" class="text-body"></p>
-    <div id="photo" class="photo"></div>
-  </main>
-
-  <nav class="controls" aria-label="Controls">
-    <button id="prev" class="round" type="button" aria-label="Previous">←</button>
-    <button id="next" class="round" type="button" aria-label="Next">→</button>
-    <ol id="ticks"></ol>
-    <span id="count" class="count"></span>
-  </nav>
+  <section class="panel" aria-live="polite">
+    <p class="who"><b id="who">Thijs de Moor</b><span id="count2"></span></p>
+    <div class="body">
+      <div id="yr" class="yr"></div>
+      <p id="place" class="place"></p>
+      <h2 id="title" class="title"></h2>
+      <p id="text" class="text"></p>
+      <div id="photo" class="photo"></div>
+    </div>
+    <div class="controls">
+      <button id="prev" class="round" type="button" aria-label="Previous">←</button>
+      <button id="next" class="round" type="button" aria-label="Next">→</button>
+      <ol id="ticks"></ol>
+      <span id="count" class="count"></span>
+    </div>
+    <p class="hint2" data-t="explore"></p>
+  </section>
 
   <!-- Startscherm: eerst taal, dan start -->
   <section id="intro" class="screen">
@@ -166,7 +159,7 @@ h1 { margin: 0; font-size: clamp(56px, 11vw, 150px); font-weight: 600; line-heig
         <p id="introText" class="lead"></p>
         <div class="row">
           <button id="start" class="pill solid" type="button" data-t="start">Start the journey</button>
-          <button id="switch" class="text" type="button" data-t="switch"></button>
+          <button id="switch" class="link" type="button" data-t="switch"></button>
         </div>
         <p class="hint" data-t="hint"></p>
       </div>
@@ -178,82 +171,115 @@ h1 { margin: 0; font-size: clamp(56px, 11vw, 150px); font-weight: 600; line-heig
     <button id="again" class="pill solid big" type="button" data-t="again">Watch again</button>
   </section>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
 /* ==========================================================
    EDIT YOUR DETAILS HERE  ·  PAS HIER JE GEGEVENS AAN
    Text with { en: "...", nl: "..." } is shown in the chosen language.
+   areas: the parts of the map that light up at each stop.
+     { poly: [[lat, lng], ...] }        = an area (neighbourhood, town)
+     { circle: [lat, lng], r: metres }  = a rough spot (company, school)
+   move: true = a moving box travels along the route to this stop
+   Tip: keep places where you live at city level, never your street.
+   pin (optional): where the numbered point sits, [lat, lng]
    ========================================================== */
 const PROFILE = {
   name: "Thijs de Moor",
   photo: "assets/profile.jpg",   // your photo (square). Leave "" to show your initial
   intro: {
-    en: "From Almere to Kampen, from the supermarket floor to business consultancy. Press start and travel along the places and moments that shaped me.",
-    nl: "Van Almere naar Kampen, van de supermarktvloer naar bedrijfskundig advies. Druk op start en reis mee langs de plekken en momenten die mij hebben gevormd."
-  },
+    en: "From Almere to Kampen, from the supermarket floor to business consultancy. Press start and follow my route across the map.",
+    nl: "Van Almere naar Kampen, van de supermarktvloer naar bedrijfskundig advies. Druk op start en volg mijn route over de kaart."
+  }
+};
+
+// Gebieden die vaker terugkomen
+const AREA = {
+  noorderplassen: { poly: [[52.386,5.1685],[52.394,5.1615],[52.3945,5.161],[52.394,5.159],[52.395,5.1585],[52.3995,5.162],[52.4,5.1615],[52.403,5.1695],[52.402,5.1725],[52.4025,5.175],[52.3945,5.182],[52.394,5.183],[52.397,5.192],[52.3985,5.1915],[52.4,5.194],[52.401,5.1985],[52.4,5.202],[52.3995,5.208],[52.4045,5.224],[52.405,5.227],[52.4015,5.228],[52.395,5.234],[52.3905,5.2195],[52.3885,5.21],[52.3875,5.1975],[52.387,5.1935],[52.3845,5.188],[52.382,5.184],[52.3805,5.181],[52.377,5.175],[52.378,5.176],[52.3855,5.1695]] },
+  almere:         { circle: [52.3700, 5.2100], r: 6500 },
+  kruidenwijk:    { poly: [[52.38,5.2125],[52.378,5.2115],[52.3785,5.209],[52.377,5.209],[52.376,5.2085],[52.3755,5.2065],[52.3735,5.207],[52.3725,5.2025],[52.374,5.1975],[52.3755,5.1935],[52.378,5.191],[52.379,5.1875],[52.3815,5.1855],[52.3825,5.184],[52.3845,5.188],[52.3865,5.192],[52.3875,5.198],[52.389,5.213],[52.388,5.214],[52.3875,5.2125],[52.3855,5.2115],[52.3815,5.2135]] },
+  kampen:         { poly: [[52.5665,5.872],[52.5735,5.885],[52.5745,5.905],[52.568,5.918],[52.5565,5.925],[52.546,5.918],[52.541,5.9],[52.545,5.882],[52.555,5.872]] },
+  genemuiden:     { poly: [[52.631,6.025],[52.632,6.045],[52.625,6.056],[52.617,6.05],[52.616,6.03],[52.622,6.022]] }
 };
 
 /* Every stop on the route, oldest first. photo is optional: photo: "assets/2010.jpg" */
 const JOURNEY = [
-  { year: "2004", place: "Almere",
+  { year: "2004", place: { en: "Flevoziekenhuis, Almere", nl: "Flevoziekenhuis, Almere" },
+    areas: [{ circle: [52.3696, 5.2247], r: 260 }],
     title: { en: "Where it all began", nl: "Hier begon het" },
-    text:  { en: "Born and raised in Almere, the city where the first part of my journey took place.",
-             nl: "Geboren en opgegroeid in Almere, de stad waar het eerste deel van mijn reis zich afspeelde." } },
+    text:  { en: "I was born in the hospital in Almere, the city where the first part of my journey took place.",
+             nl: "Ik ben geboren in het ziekenhuis in Almere, de stad waar het eerste deel van mijn reis zich afspeelde." } },
   { year: "2007 – 2016", place: "Almere",
-    title: { en: "Primary school", nl: "Basisschool" },
-    text:  { en: "Nine years of primary school in Almere, which laid the foundation for everything that followed.",
-             nl: "Negen jaar basisschool in Almere, die de basis legden voor alles wat volgde." } },
+    areas: [AREA.almere],
+    title: { en: "Growing up in Almere", nl: "Opgroeien in Almere" },
+    text:  { en: "I grew up in Almere. Nine years of primary school laid the foundation for everything that followed.",
+             nl: "Ik groeide op in Almere. Negen jaar basisschool legden de basis voor alles wat volgde." } },
   { year: "2016 – 2022", place: "Almere",
+    areas: [{ circle: [52.3708, 5.2170], r: 900 }],
     title: { en: "Baken Park Lyceum", nl: "Baken Park Lyceum" },
     text:  { en: "Six years of secondary school at Baken Park Lyceum, at havo level.",
              nl: "Zes jaar middelbare school op het Baken Park Lyceum, op havo-niveau." } },
-  { year: "2020 – 2022", place: { en: "Almere", nl: "Almere" },
+  { year: "2020 – 2022", place: "Noorderplassen & Kruidenwijk",
+    areas: [AREA.noorderplassen, AREA.kruidenwijk],
     title: { en: "My first jobs", nl: "Mijn eerste banen" },
     text:  { en: "I started at Vomar in Noorderplassen, then moved on to Albert Heijn in Kruidenwijk.",
              nl: "Ik begon bij de Vomar in Noorderplassen en ging daarna naar de Albert Heijn in Kruidenwijk." } },
-  { year: "2022", place: "Kampen",
+  { year: "2022", place: { en: "Almere → Kampen", nl: "Almere → Kampen" },
+    areas: [AREA.kampen], pin: [52.5585, 5.9080], move: true,
     title: { en: "Diploma and a move", nl: "Diploma en een verhuizing" },
     text:  { en: "A big year: I passed my havo in one go and, at 18, moved to Kampen.",
              nl: "Een groot jaar: ik haalde mijn havo in één keer en verhuisde op mijn 18e naar Kampen." } },
   { year: "2022 – 2023", place: "Kampen",
+    areas: [AREA.kampen], pin: [52.5500, 5.8960],
     title: { en: "Supermarkets in Kampen", nl: "Supermarkten in Kampen" },
     text:  { en: "New city, same work: first at Albert Heijn Kampen, then at Lidl Kampen.",
              nl: "Nieuwe stad, zelfde werk: eerst bij de Albert Heijn in Kampen, daarna bij de Lidl in Kampen." } },
-  { year: "2023 – 2024", place: "Kampen",
+  { year: "2023", place: { en: "Zuiderzeehaven industrial area, Kampen", nl: "Bedrijventerrein Zuiderzeehaven, Kampen" },
+    areas: [{ circle: [52.5698, 5.8668], r: 450 }],
     title: { en: "Time for something new", nl: "Tijd voor iets anders" },
-    text:  { en: "Done with supermarkets, I worked at Asia and then part-time at Werkis.",
-             nl: "Klaar met de supermarkten ging ik aan de slag bij Asia en daarna parttime bij Werkis." } },
-  { year: "2024", place: "Zwolle",
+    text:  { en: "Done with supermarkets, I went to work at Asia Express Food.",
+             nl: "Klaar met de supermarkten ging ik aan de slag bij Asia Express Food." } },
+  { year: "2023 – 2024", place: "Kampen & Genemuiden",
+    areas: [AREA.kampen, AREA.genemuiden],
+    title: { en: "Werkis", nl: "Werkis" },
+    text:  { en: "Part-time through Werkis: first in Kampen, and the last year in Genemuiden.",
+             nl: "Parttime via Werkis: eerst in Kampen, en het laatste jaar in Genemuiden." } },
+  { year: "2024", place: "Windesheim, Zwolle",
+    areas: [{ circle: [52.5001, 6.0810], r: 350 }],
     title: { en: "Propaedeutic year", nl: "Propedeuse" },
     text:  { en: "Studying Business Administration at Windesheim Zwolle. Propaedeutic diploma in December 2024.",
              nl: "Ik studeer Bedrijfskunde aan Windesheim Zwolle. Propedeuse behaald in december 2024." } },
   { year: "2024 – 2026", place: "IJsselmuiden",
+    areas: [{ circle: [52.5537, 5.9441], r: 380 }],
     title: { en: "Postuma AGF", nl: "Postuma AGF" },
     text:  { en: "A side job in logistics at Postuma AGF, alongside my studies.",
              nl: "Een bijbaan als logistiek medewerker bij Postuma AGF, naast mijn studie." } },
   { year: "2025", place: "Zwolle",
+    areas: [{ circle: [52.5088, 6.1021], r: 350 }],
     title: { en: "Internship at Zonneplan", nl: "Stage bij Zonneplan" },
     text:  { en: "Five months as an intern at Zonneplan, focused on problem management.",
              nl: "Vijf maanden stage bij Zonneplan, met de focus op probleemmanagement." } },
   { year: "2025 – 2026", place: "Kampen",
+    areas: [{ circle: [52.5595, 5.8875], r: 380 }],
     title: { en: "Business consultant at Mateboer", nl: "Business consultant bij Mateboer" },
     text:  { en: "For school I acted as a business consultant at Mateboer and wrote a complete advisory report.",
              nl: "Voor school werkte ik als business consultant bij Mateboer en schreef ik een compleet adviesrapport." } },
   { year: { en: "Now", nl: "Nu" }, place: "Kampen",
+    areas: [AREA.kampen], pin: [52.5650, 5.9020],
     title: { en: "PlenderWestendorp", nl: "PlenderWestendorp" },
     text:  { en: "Since 2026 I work in business operations and intern at PlenderWestendorp, helping digitalise the company with apps and web tools. Since 2022 I also manage my own portfolio focused on the US market.",
              nl: "Sinds 2026 werk ik in de bedrijfsvoering en loop ik stage bij PlenderWestendorp, waar ik help het bedrijf te digitaliseren met apps en webtools. Daarnaast beheer ik sinds 2022 mijn eigen portefeuille, gericht op de Amerikaanse markt." } }
 ];
 
-const SECONDS_PER_STOP = 5;
+const SECONDS_PER_STOP = 6;
 
 /* Interface text in both languages */
 const UI = {
   en: { kicker: "The journey of", start: "Start the journey", hint: "About a minute and a half. Use the arrows to browse yourself.",
-        switch: "Nederlands",
-        again: "Watch again", title: "My journey" },
+        switch: "Nederlands", again: "Watch again", title: "My journey",
+        explore: "Drag or zoom the map, or click a point to jump there." },
   nl: { kicker: "De reis van", start: "Start de reis", hint: "Duurt ongeveer anderhalve minuut. Gebruik de pijltjes om zelf te bladeren.",
-        switch: "English",
-        again: "Bekijk opnieuw", title: "Mijn reis" }
+        switch: "English", again: "Bekijk opnieuw", title: "Mijn reis",
+        explore: "Sleep of zoom op de kaart, of klik op een punt om erheen te gaan." }
 };
 
 /* ==========================================================
@@ -264,8 +290,9 @@ const UI = {
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let lang = "en";
-  const tr = v => (v && typeof v === "object") ? (v[lang] ?? v.en) : v;
+  const tr = v => (v && typeof v === "object" && !Array.isArray(v)) ? (v[lang] ?? v.en) : v;
   const N = JOURNEY.length;
+  const ACC = getComputedStyle(document.documentElement).getPropertyValue("--acc").trim() || "#ff4f1f";
 
   // ---- Profiel ----
   $("who").textContent = $("name").textContent = PROFILE.name;
@@ -278,45 +305,44 @@ const UI = {
     im.src = PROFILE.photo;
   }
 
-  // ---- Route: slingert van dichtbij naar de horizon ----
-  const GAP = 520, X0 = 1400;
-  const pts = JOURNEY.map((_, i) => [X0 + Math.sin(i * 1.35) * 300 + Math.sin(i * .5) * 120, -i * GAP]);
-  const NS = "http://www.w3.org/2000/svg";
-  let d = "M" + pts[0];
-  const at = [0];
-  const probe = document.createElementNS(NS, "path");
-  $("cam").appendChild(probe);
-  for (let i = 0; i < N - 1; i++) {
-    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-    d += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2}`;
-    probe.setAttribute("d", d);
-    at.push(probe.getTotalLength());
-  }
-  probe.remove();
-  const trail = $("trail"), total = at[N - 1] || 1;
-  trail.setAttribute("d", d);
-  $("ahead").setAttribute("d", d);
-  trail.style.strokeDasharray = total;
+  // ---- Kaart ----
+  const map = L.map("map", { zoomControl: false, attributionControl: true, zoomSnap: 0.25 });
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+    maxZoom: 19, subdomains: "abcd",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  }).addTo(map);
 
-  // ---- Hoogtelijnen ----
-  let seed = 11;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  let topo = "";
-  for (let y = 900; y > -N * GAP - 1600; y -= 520) {
-    for (let x = X0 - 1500; x < X0 + 1600; x += 760) {
-      const cx = x + rnd() * 400, cy = y + rnd() * 300, a = rnd() * 6, b = rnd() * 6;
-      for (let r = 40; r < 420; r += 30) {
-        let ring = "";
-        for (let t = 0; t <= 40; t++) {
-          const th = t / 40 * Math.PI * 2, rr = r * (1 + .2 * Math.sin(3 * th + a) + .1 * Math.cos(5 * th + b));
-          ring += (t ? "L" : "M") + (cx + Math.cos(th) * rr).toFixed(0) + "," + (cy + Math.sin(th) * rr * .8).toFixed(0);
-        }
-        topo += `<path d="${ring}Z"/>`;
-      }
-    }
-  }
-  $("topo").innerHTML = topo;
-  $("stops").innerHTML = pts.map(([x, y], i) => `<circle class="dot" id="s${i}" cx="${x}" cy="${y}" r="12"/>`).join("");
+  // Gebieden en middelpunten per stop
+  const layers = JOURNEY.map(m => L.featureGroup((m.areas || []).map(a => a.poly
+    ? L.polygon(a.poly, { color: ACC, weight: 2, fillColor: ACC, fillOpacity: .18 })
+    : L.circle(a.circle, { radius: a.r || 400, color: ACC, weight: 2, fillColor: ACC, fillOpacity: .18 }))));
+  const bounds = JOURNEY.map(m => (m.areas || []).reduce((acc, a) => {
+    const bb = a.poly ? L.latLngBounds(a.poly) : L.latLng(a.circle).toBounds((a.r || 400) * 2);
+    return acc ? acc.extend(bb) : bb;
+  }, null));
+  // Punt op de kaart: "pin" als die is opgegeven, anders het midden van het laatste gebied
+  const centers = JOURNEY.map(m => {
+    if (m.pin) return L.latLng(m.pin);
+    const a = m.areas[m.areas.length - 1];
+    return a.poly ? L.latLngBounds(a.poly).getCenter() : L.latLng(a.circle);
+  });
+  const allBounds = L.latLngBounds(centers).pad(.15);
+  map.fitBounds(allBounds);
+
+  // Route-lijn: groeit mee tot waar je bent
+  const trail = L.polyline([centers[0]], { color: "#121212", weight: 4, opacity: .9, lineCap: "round" }).addTo(map);
+
+  // Genummerde punten
+  const pins = centers.map((c, i) => {
+    const mk = L.marker(c, { icon: L.divIcon({ className: "", html: `<div class="pin" id="p${i}">${i + 1}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }), zIndexOffset: i });
+    mk.on("click", () => go(i));
+    return mk.addTo(map);
+  });
+
+  // Verhuisdoos die meereist bij een verhuizing
+  const BOX = '<svg viewBox="0 0 48 44" width="46" height="42" aria-hidden="true"><path d="M4 14 24 6l20 8v20l-20 8-20-8z" fill="#d9a066" stroke="#7a5230" stroke-width="2" stroke-linejoin="round"/><path d="M4 14l20 8 20-8M24 22v20" fill="none" stroke="#7a5230" stroke-width="2" stroke-linejoin="round"/><path d="M14 10l20 8v6" fill="none" stroke="#f3e3c9" stroke-width="4"/></svg>';
+  const box = L.marker(centers[0], { icon: L.divIcon({ className: "box", html: BOX, iconSize: [46, 42], iconAnchor: [23, 30] }), interactive: false, zIndexOffset: 1000 });
 
   // ---- Teksten in gekozen taal ----
   let ticks = [];
@@ -328,6 +354,7 @@ const UI = {
     $("ticks").innerHTML = JOURNEY.map((m, i) => `<li><button type="button" data-i="${i}" aria-label="${esc(tr(m.title))}"></button></li>`).join("");
     ticks = [...document.querySelectorAll("#ticks button")];
     ticks.forEach(b => b.onclick = () => go(+b.dataset.i));
+    pins.forEach((p, i) => p.unbindTooltip().bindTooltip(`<b>${esc(tr(JOURNEY[i].year))}</b>${esc(tr(JOURNEY[i].title))}`, { className: "tip", direction: "top", offset: [0, -14] }));
     mark(cur);
   }
 
@@ -344,66 +371,82 @@ const UI = {
     $("place").innerHTML = words(tr(m.place));
     $("title").innerHTML = words(tr(m.title), 2);
     $("text").textContent = tr(m.text);
-    $("text").className = "text-body fade";
+    $("text").className = "text fade";
     $("photo").textContent = "";
     if (m.photo) { const im = new Image(); im.src = m.photo; im.alt = tr(m.title); im.className = "fade"; $("photo").appendChild(im); }
-    $("count").textContent = `${i + 1} / ${N}`;
-    document.querySelector(".scene").classList.remove("out");
+    $("count").textContent = $("count2").textContent = `${i + 1} / ${N}`;
+    document.querySelector(".panel").classList.remove("out");
   }
   function mark(i) {
-    pts.forEach((_, k) => $("s" + k).classList.toggle("done", k <= i));
+    pins.forEach((_, k) => { const el = $("p" + k); if (el) el.className = "pin" + (k === i ? " cur" : k < i ? " done" : ""); });
     ticks.forEach((b, k) => { b.classList.toggle("done", k < i); b.classList.toggle("cur", k === i); });
+    layers.forEach((g, k) => {
+      if (k === i) g.addTo(map).setStyle({ fillOpacity: .22, opacity: 1 });
+      else map.removeLayer(g);
+    });
+  }
+
+  // Kaart-padding zodat het gebied niet achter het paneel valt
+  function pad() {
+    const small = innerWidth <= 760, panel = document.querySelector(".panel").getBoundingClientRect();
+    return small
+      ? { paddingTopLeft: [24, 40], paddingBottomRight: [24, innerHeight - panel.top + 24] }
+      : { paddingTopLeft: [panel.right + 40, 40], paddingBottomRight: [60, 40] };
   }
 
   // ---- Afspelen ----
-  const map = $("map"), cam = $("cam"), marker = $("marker");
-  let cur = 0, len = 0, from = 0, to = 0, t0 = 0, dur = 0, y0 = 0, y1 = 0, playing = false, timer = null;
-  let cx = null, cy = null;
-  const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+  let cur = -1, timer = null, anim = null;
   const nextStep = () => cur < N - 1 ? go(cur + 1) : finish();
+  const schedule = (ms = SECONDS_PER_STOP * 1000) => { clearTimeout(timer); timer = setTimeout(nextStep, ms); };
 
   function go(i) {
     if (i < 0 || i >= N) return;
-    clearTimeout(timer);
-    document.querySelector(".scene").classList.add("out");
-    y0 = yearNum(JOURNEY[cur].year); y1 = yearNum(JOURNEY[i].year);
-    cur = i; from = len; to = at[i]; t0 = performance.now();
-    dur = calm ? 0 : Math.min(3000, 900 + Math.abs(to - from) * 2.6);
-    mark(i - 1);
-  }
-  function arrive() {
-    mark(cur); showScene(cur);
-    if (playing) timer = setTimeout(nextStep, SECONDS_PER_STOP * 1000);
-  }
-  function setPlaying(p, wait = 1200) {
-    playing = p;
-    clearTimeout(timer);
-    if (p && len === to) timer = setTimeout(nextStep, wait);
-  }
-  function frame(now) {
-    if (len !== to) {
-      const k = dur ? Math.min(1, (now - t0) / dur) : 1;
-      len = from + (to - from) * ease(k);
-      if (!isNaN(y0) && !isNaN(y1) && y0 !== y1) $("yr").textContent = Math.round(y0 + (y1 - y0) * ease(k));
-      if (k === 1) { len = to; arrive(); }
+    clearTimeout(timer); cancelAnimationFrame(anim);
+    const from = cur < 0 ? 0 : cur;
+    const y0 = yearNum(JOURNEY[from].year), y1 = yearNum(JOURNEY[i].year);
+    document.querySelector(".panel").classList.add("out");
+    cur = i;
+    mark(i);
+    const moving = JOURNEY[i].move && i === from + 1;
+    const dur = calm ? 0 : moving ? 4200 : 2200;
+    if (moving) {
+      // Eerst uitzoomen zodat je de doos van A naar B ziet reizen, dan inzoomen op de nieuwe stad
+      map.flyToBounds(L.latLngBounds([centers[from], centers[i]]).pad(.3), { ...pad(), duration: 1.2 });
+      box.setLatLng(centers[from]).addTo(map);
+      setTimeout(() => map.flyToBounds(bounds[i], { ...pad(), maxZoom: 15, duration: 1.4 }), calm ? 0 : 3000);
+    } else {
+      map.removeLayer(box);
+      map.flyToBounds(bounds[i], { ...pad(), maxZoom: 15, duration: dur / 1000 || .01 });
     }
-    const p = trail.getPointAtLength(len);
-    trail.style.strokeDashoffset = total - len;
-    marker.setAttribute("transform", `translate(${p.x} ${p.y})`);
-    const small = innerWidth < 700;
-    const tx = map.clientWidth * (small ? .5 : .6) - p.x, ty = map.clientHeight * .5 - p.y;
-    if (cx === null) { cx = tx; cy = ty; }
-    cx += (tx - cx) * .07; cy += (ty - cy) * .07;
-    cam.setAttribute("transform", `translate(${cx.toFixed(1)} ${cy.toFixed(1)})`);
-    requestAnimationFrame(frame);
+
+    // Lijn groeit naar het nieuwe punt, jaartal telt mee
+    const a = centers[from], b = centers[i], t0 = performance.now();
+    const base = centers.slice(0, Math.min(from, i) + 1);
+    const step = now => {
+      const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - (1 - k) ** 3;
+      const head = L.latLng(a.lat + (b.lat - a.lat) * e, a.lng + (b.lng - a.lng) * e);
+      if (i > from) trail.setLatLngs([...base, head]);
+      if (moving) box.setLatLng(head);
+      else trail.setLatLngs(centers.slice(0, i + 1));
+      if (!isNaN(y0) && !isNaN(y1) && y0 !== y1 && k < 1) $("yr").textContent = Math.round(y0 + (y1 - y0) * e);
+      if (k < 1) anim = requestAnimationFrame(step);
+      else { trail.setLatLngs(centers.slice(0, i + 1)); if (moving) setTimeout(() => map.removeLayer(box), 1600); showScene(i); schedule(); }
+    };
+    anim = requestAnimationFrame(step);
   }
   function finish() {
-    setPlaying(false);
+    clearTimeout(timer);
     $("outro").hidden = false;
   }
   function begin() {
-    cur = 0; len = to = 0; arrive(); setPlaying(true, SECONDS_PER_STOP * 1000);
+    cur = -1;
+    trail.setLatLngs([centers[0]]);
+    go(0);
   }
+
+  // Als je zelf over de kaart beweegt, wacht de reis even
+  map.on("dragstart zoomstart", e => { if (e.originalEvent || map._userMoving) clearTimeout(timer); });
+  map.on("dragend", () => cur >= 0 && $("outro").hidden && schedule(SECONDS_PER_STOP * 2000));
 
   // ---- Knoppen ----
   document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
@@ -423,15 +466,13 @@ const UI = {
   $("next").onclick = nextStep;
   addEventListener("keydown", e => {
     if (!$("intro").hidden || !$("outro").hidden) return;
-    if (e.key === "ArrowRight") $("next").click();
-    if (e.key === "ArrowLeft") $("prev").click();
+    if (e.key === "ArrowRight") nextStep();
+    if (e.key === "ArrowLeft") go(cur - 1);
   });
 
   render();
   mark(-1);
-  requestAnimationFrame(frame);
 }
-
   </script>
 </body>
 </html>
